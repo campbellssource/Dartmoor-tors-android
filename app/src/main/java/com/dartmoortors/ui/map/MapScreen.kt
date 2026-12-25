@@ -497,7 +497,7 @@ fun MapScreen(
                             Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.fromParts("package", context.packageName, null)
-                            )
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }) { Text("Open Settings") }
                 },
