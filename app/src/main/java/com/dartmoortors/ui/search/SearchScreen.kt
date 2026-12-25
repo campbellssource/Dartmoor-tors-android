@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dartmoortors.data.model.Access
@@ -73,7 +74,12 @@ fun SearchScreen(
                 }
             },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // Autocorrect turns "Hound Tor" into "Found Tor".
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                autoCorrect = false,
+                imeAction = ImeAction.Search
+            ),
             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
             shape = CircleShape,
             colors = TextFieldDefaults.colors(
@@ -155,7 +161,7 @@ fun SearchScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(32.dp),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter // clear of the keyboard
             ) {
                 Text(
                     text = "No tors found",
