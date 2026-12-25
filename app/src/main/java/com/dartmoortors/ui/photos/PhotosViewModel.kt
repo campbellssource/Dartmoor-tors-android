@@ -61,6 +61,10 @@ class PhotosViewModel @Inject constructor(
         _hasPhotoPermission.value = photoService.hasPhotoPermission()
     }
     
+    /** Without photo locations, a scan could never find anything. */
+    fun canScan(): Boolean =
+        photoService.hasPhotoPermission() && photoService.hasMediaLocationPermission()
+
     fun getRequiredPhotoPermission(): String {
         return photoService.getRequiredPhotoPermission()
     }

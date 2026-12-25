@@ -37,13 +37,10 @@ fun PhotosScreen(
     // Permission launcher for multiple permissions (photo access + media location)
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
+    ) {
         viewModel.checkPhotoPermission()
-        // Start scan if photo permission was granted (location permission may be optional)
-        val hasPhotoAccess = permissions.entries.any { (permission, granted) ->
-            granted && (permission.contains("READ_MEDIA") || permission.contains("READ_EXTERNAL"))
-        }
-        if (hasPhotoAccess) {
+        // Ask Android rather than the result, which reports "Select photos" as a refusal.
+        if (viewModel.hasPhotoPermission.value) {
             viewModel.startScan()
         }
     }
@@ -52,7 +49,7 @@ fun PhotosScreen(
         is ScanState.Ready -> ReadyView(
             hasPermission = hasPermission,
             onStartScan = {
-                if (hasPermission) {
+                if (viewModel.canScan()) {
                     viewModel.startScan()
                 } else {
                     permissionLauncher.launch(viewModel.getRequiredPhotoPermissions())
