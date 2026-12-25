@@ -39,6 +39,7 @@ import com.dartmoortors.data.model.Access
 import com.dartmoortors.data.model.TorWithVisitState
 import com.dartmoortors.ui.theme.Orange
 import java.io.File
+import com.dartmoortors.util.VisitDates
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -60,9 +61,6 @@ fun TorDetailSheet(
     
     // Date picker state
     var showDatePicker by remember { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = torWithState.visitedTor?.visitedDate ?: System.currentTimeMillis()
-    )
     
     // Photo picker launcher
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -563,12 +561,21 @@ fun TorDetailSheet(
 
     // Date picker dialog
     if (showDatePicker) {
+        val today = remember { VisitDates.toPicker(System.currentTimeMillis()) }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = torWithState.visitedTor?.let { VisitDates.toPicker(it.visitedDate) } ?: today,
+            selectableDates = remember {
+                object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today
+                }
+            }
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        datePickerState.selectedDateMillis?.let { onDateChanged(it) }
+                        datePickerState.selectedDateMillis?.let { onDateChanged(VisitDates.fromPicker(it)) }
                         showDatePicker = false
                     }
                 ) {
