@@ -43,7 +43,7 @@ import com.dartmoortors.util.VisitDates
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TorDetailSheet(
     torWithState: TorWithVisitState,
@@ -234,21 +234,20 @@ fun TorDetailSheet(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        // Rows wrap, so nothing is squashed when text is large.
         // Sub heading: [height] [tor category with link]
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = "${tor.heightMeters}m height.",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             tor.classification?.let { classification ->
-                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "Type:",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = classification,
                     style = MaterialTheme.typography.titleMedium,
@@ -264,14 +263,13 @@ fun TorDetailSheet(
         Spacer(modifier = Modifier.height(8.dp))
 
         // Further sub heading: [Access status] [not in collection]
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = access.displayName,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (access.isAccessible) MaterialTheme.colorScheme.onSurfaceVariant else Orange
             )
             if (!torWithState.isInActiveCollection) {
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Not in selected collection",
                     style = MaterialTheme.typography.bodyMedium,
@@ -290,12 +288,14 @@ fun TorDetailSheet(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(
                             Icons.Default.CheckCircle,
                             contentDescription = null,
@@ -351,12 +351,12 @@ fun TorDetailSheet(
 
         // Detail section
         // Grid reference with OS Maps link
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
+                modifier = Modifier.align(Alignment.CenterVertically),
                 text = "OS Grid: ${tor.osGridRef}",
                 style = MaterialTheme.typography.bodyLarge
             )
@@ -368,20 +368,18 @@ fun TorDetailSheet(
         }
 
         // Coordinates with Google Maps link
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
+                modifier = Modifier.align(Alignment.CenterVertically),
                 text = "Lat: ${"%.4f".format(tor.latitude)}, Long: ${"%.4f".format(tor.longitude)}",
                 style = MaterialTheme.typography.bodyMedium
             )
             TextButton(
                 onClick = {
-                    val uri = Uri.parse("geo:${tor.latitude},${tor.longitude}?q=${tor.latitude},${tor.longitude}(${Uri.encode(tor.name)})")
-                    val intent = Intent(Intent.ACTION_VIEW, uri)
-                    context.startActivity(intent)
+                    openGoogleMaps(context, tor.latitude, tor.longitude, tor.name)
                 }
             ) {
                 Text("Google Maps")
@@ -591,6 +589,23 @@ fun TorDetailSheet(
             DatePicker(state = datePickerState)
         }
     }
+}
+
+/** Opens the phone's maps app, or Google Maps on the web if there isn't one. */
+private fun openGoogleMaps(context: Context, latitude: Double, longitude: Double, name: String) {
+    val place = "$latitude,$longitude"
+    val links = listOf(
+        "geo:$place?q=$place(${Uri.encode(name)})",
+        "https://www.google.com/maps/search/?api=1&query=$place"
+    )
+    for (link in links) {
+        try {
+            return context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        } catch (e: ActivityNotFoundException) {
+            // Try the next one.
+        }
+    }
+    Toast.makeText(context, "Couldn't open Google Maps", Toast.LENGTH_SHORT).show()
 }
 
 private const val OS_MAPS_PACKAGE = "uk.co.ordnancesurvey.osmaps"

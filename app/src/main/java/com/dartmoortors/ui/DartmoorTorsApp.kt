@@ -1,5 +1,7 @@
 package com.dartmoortors.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
@@ -69,7 +71,7 @@ fun DartmoorTorsApp() {
                                 )
                             }
                         },
-                        label = { Text(screen.title) },
+                        label = { TabLabel(screen.title) },
                         selected = selected,
                         onClick = {
                             // Coming back from another tab keeps the map where it was.
@@ -154,5 +156,16 @@ fun DartmoorTorsApp() {
                 )
             }
         }
+    }
+}
+
+/** Text size stops growing at 1.3, where "Collection" still fits on one line of a small phone. */
+@Composable
+private fun TabLabel(title: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))
+    ) {
+        Text(title, maxLines = 1)
     }
 }

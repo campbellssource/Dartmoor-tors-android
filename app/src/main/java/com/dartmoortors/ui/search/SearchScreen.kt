@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -12,7 +15,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dartmoortors.data.model.Access
@@ -22,7 +27,7 @@ import com.dartmoortors.ui.theme.Green
 import com.dartmoortors.ui.theme.Orange
 import com.dartmoortors.ui.theme.Teal
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     onTorClick: (String) -> Unit,
@@ -51,15 +56,13 @@ fun SearchScreen(
     
     Column(modifier = Modifier.fillMaxSize()) {
         // Search bar
-        SearchBar(
-            query = searchQuery,
-            onQueryChange = { viewModel.onSearchQueryChange(it) },
-            onSearch = { focusManager.clearFocus() },
-            active = false,
-            onActiveChange = { },
+        // A plain text field, because Material's search bar has a fixed height that cuts off large text.
+        TextField(
+            value = searchQuery,
+            onValueChange = { viewModel.onSearchQueryChange(it) },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
             placeholder = { Text("Search tors…") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
@@ -68,33 +71,47 @@ fun SearchScreen(
                         Icon(Icons.Default.Clear, contentDescription = "Clear")
                     }
                 }
-            }
-        ) { }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            )
+        )
         
         // Filter chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = showAccessible,
-                onClick = { viewModel.toggleAccessible() },
-                label = { Text("Accessible") }
-            )
-            FilterChip(
-                selected = showVisited,
-                onClick = { viewModel.toggleVisited() },
-                label = { Text("Visited") }
-            )
-            FilterChip(
-                selected = showUnvisited,
-                onClick = { viewModel.toggleUnvisited() },
-                label = { Text("Unvisited") }
-            )
-            
-            Spacer(modifier = Modifier.weight(1f))
+            // Chips wrap when text is large, so the sort button always stays on screen.
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = showAccessible,
+                    onClick = { viewModel.toggleAccessible() },
+                    label = { Text("Accessible") }
+                )
+                FilterChip(
+                    selected = showVisited,
+                    onClick = { viewModel.toggleVisited() },
+                    label = { Text("Visited") }
+                )
+                FilterChip(
+                    selected = showUnvisited,
+                    onClick = { viewModel.toggleUnvisited() },
+                    label = { Text("Unvisited") }
+                )
+            }
             
             // Sort button
             Box {
