@@ -82,10 +82,11 @@ class LocationService @Inject constructor(
      * Check if location permission is granted.
      */
     fun hasLocationPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
+        // Android lets people share only their approximate location, which is still useful here.
+        return listOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
     }
     
     /**
@@ -94,6 +95,7 @@ class LocationService @Inject constructor(
     @SuppressLint("MissingPermission")
     fun startLocationUpdates() {
         if (!hasLocationPermission()) return
+        stopLocationUpdates() // Otherwise a second start would leave the first one running.
         
         val locationRequest = LocationRequest.Builder(
             Priority.PRIORITY_HIGH_ACCURACY,
@@ -143,6 +145,7 @@ class LocationService @Inject constructor(
      * Updates are throttled to reduce battery usage and main thread load.
      */
     fun startCompassUpdates() {
+        stopCompassUpdates()
         // Reset transient state so the line doesn't swing from a stale heading on (re)start.
         headingInitialised = false
         holdingUpright = false
