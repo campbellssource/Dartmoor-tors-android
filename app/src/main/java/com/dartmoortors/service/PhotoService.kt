@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
+import com.dartmoortors.util.PhotoDates
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import com.dartmoortors.data.model.Photo
@@ -74,7 +75,7 @@ class PhotoService @Inject constructor(
                 while (cursor.moveToNext() && count < limit) {
                     val id = cursor.getLong(idColumn)
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                    val location = getPhotoLocation(uri)
+                    val location = readExif(uri)
                     
                     if (location != null) {
                         val (lat, lon) = location
@@ -84,7 +85,7 @@ class PhotoService @Inject constructor(
                                 Photo(
                                     id = id,
                                     uri = uri,
-                                    dateTaken = cursor.getLong(dateColumn),
+                                    dateTaken = cursor.getLong(dateColumn).takeIf { it > 0 } ?: location.dateTaken,
                                     latitude = lat,
                                     longitude = lon,
                                     displayName = cursor.getString(nameColumn)
@@ -129,16 +130,16 @@ class PhotoService @Inject constructor(
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                    val location = getPhotoLocation(uri)
+                    val location = readExif(uri)
                     
                     if (location != null) {
                         photos.add(
                             Photo(
                                 id = id,
                                 uri = uri,
-                                dateTaken = cursor.getLong(dateColumn),
-                                latitude = location.first,
-                                longitude = location.second,
+                                dateTaken = cursor.getLong(dateColumn).takeIf { it > 0 } ?: location.dateTaken,
+                                latitude = location.latitude,
+                                longitude = location.longitude,
                                 displayName = cursor.getString(nameColumn)
                             )
                         )
@@ -151,23 +152,25 @@ class PhotoService @Inject constructor(
         photos
     }
 
-    /**
-     * Extracts location using ExifInterface.
-     */
-    private fun getPhotoLocation(uri: Uri): Pair<Double, Double>? {
+    /** Where a photo was taken, and when if its file says so (otherwise 0). */
+    private data class PhotoExif(val latitude: Double, val longitude: Double, val dateTaken: Long)
+
+    /** Reads the photo's own tags, or null if it has no location. */
+    private fun readExif(uri: Uri): PhotoExif? {
         return try {
             val photoUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 MediaStore.setRequireOriginal(uri)
             } else uri
-            
+
             context.contentResolver.openInputStream(photoUri)?.use { stream ->
                 val exif = ExifInterface(stream)
-                val latLong = FloatArray(2)
-                if (exif.getLatLong(latLong)) {
-                    Pair(latLong[0].toDouble(), latLong[1].toDouble())
-                } else null
+                exif.latLong?.let { (latitude, longitude) ->
+                    val taken = PhotoDates.parseExif(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
+                    PhotoExif(latitude, longitude, taken ?: 0L)
+                }
             }
         } catch (e: Exception) {
+            Log.w(TAG, "Couldn't read a photo's location", e)
             null
         }
     }

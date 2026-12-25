@@ -1,5 +1,6 @@
 package com.dartmoortors.data.repository
 
+import com.dartmoortors.util.PhotoDates
 import android.net.Uri
 import com.dartmoortors.data.model.Photo
 import com.dartmoortors.data.model.PhotoScanResult
@@ -134,12 +135,12 @@ class PhotoRepository @Inject constructor(
     suspend fun associatePhotoWithTor(torId: String, photo: Photo) {
         val existingVisit = visitedTorRepository.getVisitedTor(torId)
         
+        val visitDate = PhotoDates.visitDate(photo.dateTaken, existingVisit?.visitedDate)
+
         if (existingVisit == null) {
-            // Mark as visited with photo's date
-            visitedTorRepository.markAsVisited(torId, photo.dateTaken)
-        } else if (photo.dateTaken < existingVisit.visitedDate) {
-            // Photo is older than visit date - update to photo's date
-            visitedTorRepository.updateVisitedDate(torId, photo.dateTaken)
+            visitedTorRepository.markAsVisited(torId, visitDate ?: System.currentTimeMillis())
+        } else if (visitDate != null && visitDate != existingVisit.visitedDate) {
+            visitedTorRepository.updateVisitedDate(torId, visitDate)
         }
         
         // Set the photo URI
