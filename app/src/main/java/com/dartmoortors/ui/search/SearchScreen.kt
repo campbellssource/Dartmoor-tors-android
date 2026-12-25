@@ -4,10 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -34,6 +36,17 @@ fun SearchScreen(
     val showUnvisited by viewModel.showUnvisited.collectAsState()
     
     val focusManager = LocalFocusManager.current
+    // A new search, filter or order starts at the top. Coming back to the tab keeps its place.
+    val listState = rememberLazyListState()
+    val listInputs = listOf(searchQuery, sortOption, showAccessible, showVisited, showUnvisited).joinToString("|")
+    var shownInputs by rememberSaveable { mutableStateOf(listInputs) }
+    LaunchedEffect(listInputs) {
+        if (listInputs != shownInputs) {
+            shownInputs = listInputs
+            listState.scrollToItem(0)
+        }
+    }
+
     var showSortMenu by remember { mutableStateOf(false) }
     
     Column(modifier = Modifier.fillMaxSize()) {
@@ -135,10 +148,12 @@ fun SearchScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(filteredTors, key = { it.tor.id }) { torWithState ->
+                // No keys: with them the list would follow its top tor to a new place in the order.
+                items(filteredTors) { torWithState ->
                     TorListItem(
                         torWithState = torWithState,
                         onClick = { onTorClick(torWithState.tor.id) }
