@@ -33,6 +33,7 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.*
 import com.dartmoortors.data.model.Access
 import com.dartmoortors.data.model.Photo
@@ -52,6 +53,10 @@ import java.util.*
 import kotlin.math.max
 
 private const val TAG = "MapScreen"
+
+private val NO_LABELS = MapStyleOptions(
+    """[{"elementType": "labels", "stylers": [{"visibility": "off"}]}]"""
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -202,6 +207,8 @@ fun MapScreen(
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
                 mapType = googleMapType,
+                // Google draws its place names on top of tiles, so hide them unless OS can't load.
+                mapStyleOptions = if (showOsMap && osMapProblem == null) NO_LABELS else null,
                 // OS detail runs out beyond this.
                 maxZoomPreference = if (showOsMap) 18f else 21f,
                 isMyLocationEnabled = hasLocationPermission
