@@ -45,6 +45,8 @@ import com.dartmoortors.osmaps.MapLayers
 import com.dartmoortors.ui.osmaps.OsAttribution
 import com.dartmoortors.ui.osmaps.OsMapProblemBanner
 import com.dartmoortors.ui.osmaps.OsMapsPurchaseSheet
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.max
@@ -80,7 +82,6 @@ fun MapScreen(
     
     // Location state
     val currentLocation by viewModel.currentLocation.collectAsState()
-    val compassHeading by viewModel.compassHeading.collectAsState()
     val trackingMode by viewModel.trackingMode.collectAsState()
     val isLocationEnabled by viewModel.isLocationEnabled.collectAsState()
     
@@ -167,9 +168,12 @@ fun MapScreen(
         }
     }
     
-    LaunchedEffect(compassHeading, trackingMode, currentLocation) {
-        if (trackingMode == TrackingMode.FOLLOW_COMPASS && currentLocation != null && !isUserMovingCamera) {
-            val location = currentLocation!!
+    // The heading changes many times a second. Reading it here, not in the composition, saves
+    // redrawing every marker each time.
+    LaunchedEffect(trackingMode) {
+        if (trackingMode != TrackingMode.FOLLOW_COMPASS) return@LaunchedEffect
+        combine(viewModel.compassHeading, viewModel.currentLocation, ::Pair).collectLatest { (compassHeading, location) ->
+            if (location == null || isUserMovingCamera) return@collectLatest
             val newPosition = CameraPosition.Builder()
                 .target(LatLng(location.latitude, location.longitude))
                 .zoom(cameraPositionState.position.zoom)
@@ -254,16 +258,8 @@ fun MapScreen(
             }
 
             // Compass line of sight
-            if (showCompassLine && currentLocation != null && hasLocationPermission) {
-                val userLatLng = LatLng(currentLocation!!.latitude, currentLocation!!.longitude)
-                val endPoint = viewModel.calculateCompassLineEndpoint(cameraPositionState.position.zoom)
-                endPoint?.let { end ->
-                    Polyline(
-                        points = listOf(userLatLng, end),
-                        color = Color.Red,
-                        width = 8f
-                    )
-                }
+            if (showCompassLine && hasLocationPermission) {
+                CompassLine(viewModel, cameraPositionState)
             }
             
             // Photo markers (purple pins)
@@ -560,6 +556,18 @@ fun MapScreen(
             }
         }
     }
+}
+
+/** On its own, so that only the line is redrawn as the phone turns. */
+@Composable
+@GoogleMapComposable
+private fun CompassLine(viewModel: MapViewModel, cameraPositionState: CameraPositionState) {
+    val location by viewModel.currentLocation.collectAsState()
+    val heading by viewModel.compassHeading.collectAsState()
+    val start = location?.let { LatLng(it.latitude, it.longitude) } ?: return
+    val zoom = cameraPositionState.position.zoom
+    val end = remember(start, heading, zoom) { viewModel.calculateCompassLineEndpoint(zoom) } ?: return
+    Polyline(points = listOf(start, end), color = Color.Red, width = 8f)
 }
 
 @Composable
