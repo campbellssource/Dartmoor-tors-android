@@ -1,6 +1,9 @@
 package com.dartmoortors.ui.map
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,6 +91,7 @@ fun MapScreen(
     
     // Permission state
     var hasLocationPermission by remember { mutableStateOf(viewModel.hasLocationPermission()) }
+    var showLocationDenied by remember { mutableStateOf(false) }
     var hasPhotoPermission by remember { mutableStateOf(viewModel.hasPhotoPermission()) }
     
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -97,6 +101,8 @@ fun MapScreen(
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (hasLocationPermission) {
             viewModel.startLocationTracking()
+        } else {
+            showLocationDenied = true
         }
     }
     
@@ -109,25 +115,23 @@ fun MapScreen(
         }
     }
     
-    // Track only while the app is on screen. Permissions can also change while it's in the background.
+    LaunchedEffect(hasLocationPermission) {
+        if (hasLocationPermission) {
+            viewModel.startLocationTracking()
+        }
+    }
+
+    // Permissions can change in Settings while the app is in the background.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, hasLocationPermission) {
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> {
-                    hasLocationPermission = viewModel.hasLocationPermission()
-                    hasPhotoPermission = viewModel.hasPhotoPermission()
-                    if (hasLocationPermission) viewModel.startLocationTracking()
-                }
-                Lifecycle.Event.ON_STOP -> viewModel.pauseLocationTracking()
-                else -> Unit
+            if (event == Lifecycle.Event.ON_START) {
+                hasLocationPermission = viewModel.hasLocationPermission()
+                hasPhotoPermission = viewModel.hasPhotoPermission()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            viewModel.pauseLocationTracking()
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     
     val cameraPositionState = rememberCameraPositionState {
@@ -475,6 +479,28 @@ fun MapScreen(
                 store = viewModel.osMapsStore,
                 onUnlocked = viewModel::onOsMapsUnlocked,
                 onDismiss = viewModel::dismissOsMapsPurchase
+            )
+        }
+
+        if (showLocationDenied) {
+            AlertDialog(
+                onDismissRequest = { showLocationDenied = false },
+                title = { Text("Location is off") },
+                text = { Text("Allow location in Settings to see where you are on the map.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showLocationDenied = false
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                        )
+                    }) { Text("Open Settings") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLocationDenied = false }) { Text("Not now") }
+                }
             )
         }
 

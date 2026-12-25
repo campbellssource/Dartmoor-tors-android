@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -30,6 +33,20 @@ fun DartmoorTorsApp() {
     
     // Shared map ViewModel to maintain state across navigation
     val mapViewModel: MapViewModel = hiltViewModel()
+
+    // Track location only while the app is on screen. Search uses it as well as the map.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapViewModel.startLocationTracking()
+                Lifecycle.Event.ON_STOP -> mapViewModel.pauseLocationTracking()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     
     Scaffold(
         bottomBar = {
@@ -55,7 +72,8 @@ fun DartmoorTorsApp() {
                         label = { Text(screen.title) },
                         selected = selected,
                         onClick = {
-                            if (screen.route == Screen.Map.route) {
+                            // Coming back from another tab keeps the map where it was.
+                            if (screen.route == Screen.Map.route && selected) {
                                 mapViewModel.resetToDefaultView()
                             }
                             navController.navigate(screen.route) {
