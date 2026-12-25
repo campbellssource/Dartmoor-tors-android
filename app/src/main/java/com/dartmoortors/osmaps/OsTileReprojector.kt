@@ -67,37 +67,51 @@ class OsTileReprojector(x: Int, y: Int, zoom: Int) {
         val cell = OUTPUT_PIXELS / CELLS
         for (row in 0 until OUTPUT_PIXELS) {
             val fy = (row % cell + 0.5) / cell
-            for (column in 0 until OUTPUT_PIXELS) {
-                val fx = (column % cell + 0.5) / cell
-                val i = row / cell * (CELLS + 1) + column / cell
-                val px = interpolate(meshX, i, fx, fy) - originX
-                val py = interpolate(meshY, i, fx, fy) - originY
-                val x0 = floor(px).toInt()
-                val y0 = floor(py).toInt()
-                if (x0 < 0 || y0 < 0 || x0 + 1 >= width || y0 + 1 >= height) continue
-                val at = y0 * width + x0
-                out[row * OUTPUT_PIXELS + column] = blend(
-                    source[at], source[at + 1], source[at + width], source[at + width + 1],
-                    ((px - x0) * 256).toInt(), ((py - y0) * 256).toInt()
-                )
+            for (cellColumn in 0 until CELLS) {
+                // Straight line across the cell, stepped in 1/65536ths of a pixel.
+                val i = row / cell * (CELLS + 1) + cellColumn
+                val startX = down(meshX, i, fy) - originX
+                val startY = down(meshY, i, fy) - originY
+                val dx = (down(meshX, i + 1, fy) - originX - startX) / cell
+                val dy = (down(meshY, i + 1, fy) - originY - startY) / cell
+                var px = fixed(startX + dx / 2)
+                var py = fixed(startY + dy / 2)
+                val stepX = fixed(dx)
+                val stepY = fixed(dy)
+                val first = row * OUTPUT_PIXELS + cellColumn * cell
+                for (target in first until first + cell) {
+                    val x0 = px shr 16
+                    val y0 = py shr 16
+                    if (x0 >= 0 && y0 >= 0 && x0 + 1 < width && y0 + 1 < height) {
+                        val at = y0 * width + x0
+                        out[target] = blend(
+                            source[at], source[at + 1], source[at + width], source[at + width + 1],
+                            px shr 8 and 0xFF, py shr 8 and 0xFF
+                        )
+                    }
+                    px += stepX
+                    py += stepY
+                }
             }
         }
         return out
     }
 
-    private fun interpolate(mesh: DoubleArray, i: Int, fx: Double, fy: Double): Double {
-        val top = mesh[i] + (mesh[i + 1] - mesh[i]) * fx
-        val bottom = mesh[i + CELLS + 1] + (mesh[i + CELLS + 2] - mesh[i + CELLS + 1]) * fx
-        return top + (bottom - top) * fy
-    }
+    /** The mesh value part of the way down from corner [i] to the one below it. */
+    private fun down(mesh: DoubleArray, i: Int, fy: Double): Double =
+        mesh[i] + (mesh[i + CELLS + 1] - mesh[i]) * fy
 
-    private fun blend(a: Int, b: Int, c: Int, d: Int, wx: Int, wy: Int): Int {
-        var result = 0
-        for (shift in intArrayOf(0, 8, 16, 24)) {
-            val upper = (a ushr shift and 255) * (256 - wx) + (b ushr shift and 255) * wx
-            val lower = (c ushr shift and 255) * (256 - wx) + (d ushr shift and 255) * wx
-            result = result or ((upper * (256 - wy) + lower * wy ushr 16) shl shift)
-        }
-        return result
+    private fun fixed(value: Double): Int = floor(value * 65536).toInt()
+
+    private fun blend(a: Int, b: Int, c: Int, d: Int, wx: Int, wy: Int): Int =
+        mix(mix(a, b, wx), mix(c, d, wx), wy)
+
+    /** Mixes two ARGB colours, two channels at a time. [w] is 0..256. */
+    private fun mix(a: Int, b: Int, w: Int): Int {
+        val mask = 0x00FF00FF
+        val v = 256 - w
+        val redBlue = ((a and mask) * v + (b and mask) * w) ushr 8 and mask
+        val alphaGreen = ((a ushr 8 and mask) * v + (b ushr 8 and mask) * w) and mask.inv()
+        return redBlue or alphaGreen
     }
 }

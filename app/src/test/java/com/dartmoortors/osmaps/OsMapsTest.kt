@@ -49,6 +49,44 @@ class OsGridTest {
     }
 }
 
+class OsTilePixelsTest {
+    @Test fun pngKeepsEveryPixel() {
+        val random = java.util.Random(1)
+        val pixels = IntArray(31 * 17) { if (it < 40) 0xFF336699.toInt() else random.nextInt() }
+        assertArrayEquals(pixels, decode(FastPng.encode(pixels, 31, 17), 31, 17))
+    }
+
+    /** Reads the unfiltered RGBA that FastPng writes, checking each chunk's checksum. */
+    private fun decode(png: ByteArray, width: Int, height: Int): IntArray {
+        val input = java.io.DataInputStream(png.inputStream())
+        assertEquals(0x89504E470D0A1A0AuL.toLong(), input.readLong())
+        val chunks = mutableMapOf<String, ByteArray>()
+        while (input.available() > 0) {
+            val body = ByteArray(input.readInt())
+            val type = ByteArray(4).also(input::readFully)
+            input.readFully(body)
+            val crc = java.util.zip.CRC32().apply { update(type); update(body) }
+            assertEquals(crc.value.toInt(), input.readInt())
+            chunks[String(type)] = body
+        }
+        assertEquals(listOf("IHDR", "IDAT", "IEND"), chunks.keys.toList())
+        val header = java.nio.ByteBuffer.wrap(chunks["IHDR"]!!)
+        assertEquals(width to height, header.getInt() to header.getInt())
+        val rows = java.io.DataInputStream(java.util.zip.InflaterInputStream(chunks["IDAT"]!!.inputStream()))
+        return IntArray(width * height) {
+            if (it % width == 0) assertEquals(0, rows.read())
+            Integer.rotateRight(rows.readInt(), 8)
+        }
+    }
+
+    @Test fun plainColourStaysTheSame() {
+        val colour = 0xFFE0A15B.toInt()
+        val reprojector = OsTileReprojector(2004, 1386, 12)
+        val tiles = reprojector.requiredTiles.associateWith { IntArray(256 * 256) { colour } }
+        assertEquals(setOf(colour), reprojector.render(tiles).toSet())
+    }
+}
+
 class OsTileStoreTest {
     @get:Rule val folder = TemporaryFolder()
     private val tile = OsSourceTile(9, 1147, 2899)

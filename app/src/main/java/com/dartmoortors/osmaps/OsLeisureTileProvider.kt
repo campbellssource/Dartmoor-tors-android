@@ -1,10 +1,8 @@
 package com.dartmoortors.osmaps
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.google.android.gms.maps.model.Tile
 import com.google.android.gms.maps.model.TileProvider
-import java.io.ByteArrayOutputStream
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -27,11 +25,9 @@ class OsLeisureTileProvider(
                 for ((tile, result) in loading) result.get()?.let { put(tile, it) }
             }
             val size = OsTileReprojector.OUTPUT_PIXELS
-            val bitmap = Bitmap.createBitmap(reprojector.render(tiles), size, size, Bitmap.Config.ARGB_8888)
-            val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bitmap.recycle()
+            val png = FastPng.encode(reprojector.render(tiles), size, size)
             onResult(null)
-            Tile(size, size, png.toByteArray())
+            Tile(size, size, png)
         } catch (e: ExecutionException) {
             onResult((e.cause as? OsTileException)?.problem ?: OsTileProblem.SERVICE_UNAVAILABLE)
             null // Google Maps asks for the tile again later.
