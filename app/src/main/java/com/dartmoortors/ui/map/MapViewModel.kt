@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.dartmoortors.util.latitudeAboveSheet
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import com.dartmoortors.data.location.CompassAccuracy
@@ -360,7 +361,7 @@ class MapViewModel @Inject constructor(
         savedState[SELECTED_TOR] = torId
         stopFollowing()
         torRepository.getTorById(torId)?.let { tor ->
-            _cameraTarget.value = LatLng(tor.latitude, tor.longitude)
+            _cameraTarget.value = LatLng(latitudeAboveSheet(tor.latitude, DETAIL_ZOOM), tor.longitude)
             _cameraZoom.value = DETAIL_ZOOM
         }
         Log.d(TAG, "selectTor completed: $torId")
