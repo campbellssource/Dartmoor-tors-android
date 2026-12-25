@@ -111,7 +111,7 @@ fun SearchScreen(
         
         // Results count
         Text(
-            text = "${filteredTors.size} tors",
+            text = "${filteredTors.size} ${if (filteredTors.size == 1) "tor" else "tors"}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
