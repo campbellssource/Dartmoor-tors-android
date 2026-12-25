@@ -60,7 +60,7 @@ fun TorDetailSheet(
     val dateFormatter = remember { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
     
     // Date picker state
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     
     // Photo picker launcher
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -94,7 +94,7 @@ fun TorDetailSheet(
     }
 
     // Controls the "Take Photo / Choose from Gallery" source chooser.
-    var showPhotoSourceDialog by remember { mutableStateOf(false) }
+    var showPhotoSourceDialog by rememberSaveable { mutableStateOf(false) }
 
     val launchGallery: () -> Unit = {
         photoPickerLauncher.launch(
