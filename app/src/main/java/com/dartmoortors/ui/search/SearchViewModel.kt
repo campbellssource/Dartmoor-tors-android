@@ -1,5 +1,9 @@
 package com.dartmoortors.ui.search
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,8 +25,9 @@ class SearchViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
     
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    /** Compose state, not a flow: a text field that updates late scrambles fast typing. */
+    var searchQuery by mutableStateOf("")
+        private set
     
     private val _showAccessible = MutableStateFlow(true)
     val showAccessible: StateFlow<Boolean> = _showAccessible.asStateFlow()
@@ -59,7 +64,7 @@ class SearchViewModel @Inject constructor(
      * Debounced search query to prevent filtering on every keystroke.
      */
     @OptIn(FlowPreview::class)
-    private val debouncedSearchQuery = _searchQuery
+    private val debouncedSearchQuery = snapshotFlow { searchQuery }
         .debounce(300L)
         .distinctUntilChanged()
     
@@ -154,8 +159,8 @@ class SearchViewModel @Inject constructor(
         }
     }
     
-    fun setSearchQuery(query: String) {
-        _searchQuery.value = query
+    fun onSearchQueryChange(query: String) {
+        searchQuery = query
     }
     
     fun toggleAccessible() {

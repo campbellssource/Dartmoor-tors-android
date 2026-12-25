@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -13,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -147,16 +150,17 @@ fun CollectionScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 
+                // The whole row is the control, so that TalkBack reads the label with the switch.
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(accessibleOnly, role = Role.Switch) { viewModel.setAccessibleOnly(it) }
+                        .heightIn(min = 48.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Accessible Only")
-                    Switch(
-                        checked = accessibleOnly,
-                        onCheckedChange = { viewModel.setAccessibleOnly(it) }
-                    )
+                    Switch(checked = accessibleOnly, onCheckedChange = null)
                 }
                 
                 Text(
@@ -238,15 +242,17 @@ fun CollectionScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .toggleable(enabled, role = Role.Checkbox) {
+                                        viewModel.toggleClassification(classification)
+                                    }
+                                    .heightIn(min = 48.dp)
                                     .padding(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = enabled,
-                                        onCheckedChange = { viewModel.toggleClassification(classification) }
-                                    )
+                                    Checkbox(checked = enabled, onCheckedChange = null)
+                                    Spacer(modifier = Modifier.width(12.dp))
                                     Text(classification.displayName)
                                 }
                                 Text(
@@ -339,7 +345,7 @@ private fun CollectionRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 4.dp),
         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.small
@@ -376,7 +382,7 @@ private fun CollectionRow(
                 if (isSelected) {
                     Icon(
                         Icons.Default.Check,
-                        contentDescription = "Selected",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }

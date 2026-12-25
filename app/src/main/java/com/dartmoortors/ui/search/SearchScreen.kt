@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dartmoortors.data.model.Access
@@ -25,21 +26,22 @@ fun SearchScreen(
     onTorClick: (String) -> Unit,
     viewModel: SearchViewModel = hiltViewModel()
 ) {
-    val searchQuery by viewModel.searchQuery.collectAsState()
+    val searchQuery = viewModel.searchQuery
     val filteredTors by viewModel.filteredTors.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val showAccessible by viewModel.showAccessible.collectAsState()
     val showVisited by viewModel.showVisited.collectAsState()
     val showUnvisited by viewModel.showUnvisited.collectAsState()
     
+    val focusManager = LocalFocusManager.current
     var showSortMenu by remember { mutableStateOf(false) }
     
     Column(modifier = Modifier.fillMaxSize()) {
         // Search bar
         SearchBar(
             query = searchQuery,
-            onQueryChange = { viewModel.setSearchQuery(it) },
-            onSearch = { },
+            onQueryChange = { viewModel.onSearchQueryChange(it) },
+            onSearch = { focusManager.clearFocus() },
             active = false,
             onActiveChange = { },
             modifier = Modifier
@@ -49,7 +51,7 @@ fun SearchScreen(
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                    IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
                         Icon(Icons.Default.Clear, contentDescription = "Clear")
                     }
                 }
