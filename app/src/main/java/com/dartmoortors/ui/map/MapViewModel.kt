@@ -309,6 +309,7 @@ class MapViewModel @Inject constructor(
      * Select a photo to show in the preview sheet.
      */
     fun selectPhoto(photo: Photo) {
+        stopFollowing()
         _selectedPhoto.value = photo
         viewModelScope.launch {
             _nearbyTorsForPhoto.value = photoRepository.findTorsNearPhoto(photo)
@@ -357,6 +358,7 @@ class MapViewModel @Inject constructor(
     fun selectTor(torId: String) {
         Log.d(TAG, "selectTor called: $torId")
         savedState[SELECTED_TOR] = torId
+        stopFollowing()
         torRepository.getTorById(torId)?.let { tor ->
             _cameraTarget.value = LatLng(tor.latitude, tor.longitude)
             _cameraZoom.value = DETAIL_ZOOM
@@ -498,11 +500,11 @@ class MapViewModel @Inject constructor(
     /**
      * Called when user manually moves the camera.
      */
-    fun onUserCameraMove() {
-        // Disable tracking when user manually moves the map
-        if (_trackingMode.value != TrackingMode.NONE) {
-            _trackingMode.value = TrackingMode.NONE
-        }
+    fun onUserCameraMove() = stopFollowing()
+
+    /** Otherwise the next location update drags the map away from what the user chose to look at. */
+    private fun stopFollowing() {
+        _trackingMode.value = TrackingMode.NONE
     }
     
     /**
