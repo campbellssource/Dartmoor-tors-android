@@ -64,7 +64,7 @@ class SearchViewModel @Inject constructor(
      * Debounced search query to prevent filtering on every keystroke.
      */
     @OptIn(FlowPreview::class)
-    private val debouncedSearchQuery = snapshotFlow { searchQuery }
+    private val debouncedSearchQuery = snapshotFlow { searchQuery.trim() } // keyboards add a space after a word
         .debounce(300L)
         .distinctUntilChanged()
     
