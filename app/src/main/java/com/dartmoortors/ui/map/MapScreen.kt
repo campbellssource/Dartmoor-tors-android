@@ -119,14 +119,10 @@ fun MapScreen(
     var isUserMovingCamera by remember { mutableStateOf(false) }
     
     LaunchedEffect(cameraPositionState.isMoving) {
-        if (cameraPositionState.isMoving) {
-            isUserMovingCamera = true
-        } else {
-            if (isUserMovingCamera && trackingMode != TrackingMode.NONE) {
-                viewModel.onUserCameraMove()
-            }
-            isUserMovingCamera = false
-        }
+        // Only a gesture counts. Following the user moves the camera too, and mustn't turn itself off.
+        isUserMovingCamera = cameraPositionState.isMoving &&
+            cameraPositionState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE
+        if (isUserMovingCamera) viewModel.onUserCameraMove()
     }
     
     LaunchedEffect(cameraTarget) {
