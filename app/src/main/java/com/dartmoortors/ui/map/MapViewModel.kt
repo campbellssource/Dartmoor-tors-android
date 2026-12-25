@@ -449,6 +449,12 @@ class MapViewModel @Inject constructor(
         locationService.startCompassUpdates()
     }
     
+    /** Stops using the sensors, but keeps the tracking mode for when the map is back on screen. */
+    fun pauseLocationTracking() {
+        locationService.stopLocationUpdates()
+        locationService.stopCompassUpdates()
+    }
+    
     /**
      * Stop location tracking.
      */
