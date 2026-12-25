@@ -12,6 +12,7 @@ import com.dartmoortors.data.model.Classification
 import com.dartmoortors.data.model.CompendiumEdition
 import com.dartmoortors.data.model.TorCollection
 import com.dartmoortors.data.model.TorSortOption
+import com.dartmoortors.osmaps.MapLayers
 import javax.inject.Inject
 import javax.inject.Singleton
 import java.io.IOException
@@ -30,6 +31,7 @@ class PreferencesRepository @Inject constructor(
         val ACCESSIBLE_ONLY = booleanPreferencesKey("accessible_only")
         val SORT_OPTION = stringPreferencesKey("sort_option")
         val MAP_TYPE = intPreferencesKey("map_type")
+        val PREVIOUS_MAP_TYPE = intPreferencesKey("previous_map_type")
         val SHOW_PHOTOS_LAYER = booleanPreferencesKey("show_photos_layer")
         val SELECTED_COLLECTION_ID = stringPreferencesKey("selected_collection_id")
         val SELECTED_COMPENDIUM_EDITION = stringPreferencesKey("selected_compendium_edition")
@@ -130,7 +132,7 @@ class PreferencesRepository @Inject constructor(
         }
     
     /**
-     * Get the map type (0=Normal, 1=Satellite, 2=Terrain, 3=Hybrid).
+     * Get the map type (0=Normal, 1=Satellite, 2=Terrain, 3=Hybrid, 4=OS Maps).
      */
     val mapType: Flow<Int> = context.dataStore.data
         .catch { exception ->
@@ -142,6 +144,21 @@ class PreferencesRepository @Inject constructor(
         }
         .map { preferences ->
             preferences[PreferencesKeys.MAP_TYPE] ?: 2  // Default to Terrain
+        }
+    
+    /**
+     * The last map type that wasn't OS Maps, to go back to if OS Maps stops being available.
+     */
+    val previousMapType: Flow<Int> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            preferences[PreferencesKeys.PREVIOUS_MAP_TYPE] ?: 2
         }
     
     /**
@@ -209,6 +226,9 @@ class PreferencesRepository @Inject constructor(
     suspend fun setMapType(mapType: Int) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.MAP_TYPE] = mapType
+            if (mapType != MapLayers.OS_MAPS) {
+                preferences[PreferencesKeys.PREVIOUS_MAP_TYPE] = mapType
+            }
         }
     }
     

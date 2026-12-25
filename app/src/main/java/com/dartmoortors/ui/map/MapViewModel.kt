@@ -18,6 +18,13 @@ import com.dartmoortors.data.repository.TorRepository
 import com.dartmoortors.data.repository.TorWithDistance
 import com.dartmoortors.data.repository.VisitedTorRepository
 import com.dartmoortors.service.PhotoService
+import com.dartmoortors.billing.OsMapsStore
+import com.dartmoortors.osmaps.MapLayers
+import com.dartmoortors.osmaps.OsLeisureTileProvider
+import com.dartmoortors.osmaps.OsMapStatus
+import com.dartmoortors.osmaps.OsTileSource
+import com.dartmoortors.osmaps.OsTileStore
+import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 
 private const val TAG = "MapViewModel"
@@ -40,6 +47,11 @@ class MapViewModel @Inject constructor(
     private val torRepository: TorRepository,
     private val collectionRepository: CollectionRepository,
     private val visitedTorRepository: VisitedTorRepository,
+    val osMapsStore: OsMapsStore,
+    val osMapStatus: OsMapStatus,
+    val osTiles: OsLeisureTileProvider,
+    private val osTileStore: OsTileStore,
+    osTileSource: OsTileSource,
     private val preferencesRepository: PreferencesRepository,
     private val photoService: PhotoService,
     private val photoRepository: PhotoRepository,
@@ -116,8 +128,23 @@ class MapViewModel @Inject constructor(
         collections.find { it.id == selectedId }?.hasSubFilters ?: false
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     
-    val mapType: StateFlow<Int> = preferencesRepository
-        .mapType
+    /** OS Maps needs an API key. Without one, the layer isn't offered. */
+    val osMapsAvailable: Boolean = osTileSource.isConfigured
+
+    private val _showOsMapsPurchase = MutableStateFlow(false)
+    val showOsMapsPurchase: StateFlow<Boolean> = _showOsMapsPurchase
+
+    /** Set when OS Maps was in use and has been refunded or removed. */
+    private val _osMapsRemoved = MutableStateFlow(false)
+    val osMapsRemoved: StateFlow<Boolean> = _osMapsRemoved
+
+    val mapType: StateFlow<Int> = combine(
+        preferencesRepository.mapType,
+        preferencesRepository.previousMapType,
+        osMapsStore.isUnlocked
+    ) { chosen, previous, unlocked ->
+        MapLayers.visible(chosen, previous, unlocked && osMapsAvailable)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 3)  // Default to Hybrid
     
     val showPhotosLayer: StateFlow<Boolean> = preferencesRepository
@@ -221,6 +248,17 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             torRepository.loadTors()
             collectionRepository.loadCollections()
+        }
+
+        viewModelScope.launch(Dispatchers.IO) { osTileStore.removeExpired() }
+
+        viewModelScope.launch {
+            osMapsStore.isUnlocked.collect { unlocked ->
+                if (!unlocked && preferencesRepository.mapType.first() == MapLayers.OS_MAPS) {
+                    preferencesRepository.setMapType(preferencesRepository.previousMapType.first())
+                    _osMapsRemoved.value = true
+                }
+            }
         }
 
         // Load photos when photos layer is enabled
@@ -356,14 +394,31 @@ class MapViewModel @Inject constructor(
     }
     
     /**
-     * Set map type.
+     * Set map type. Choosing OS Maps before buying it opens the purchase and changes nothing else.
      */
     fun setMapType(type: Int) {
+        if (type == MapLayers.OS_MAPS && !osMapsStore.isUnlocked.value) {
+            _showOsMapsPurchase.value = true
+            return
+        }
         viewModelScope.launch {
             preferencesRepository.setMapType(type)
         }
     }
     
+    fun onOsMapsUnlocked() {
+        _showOsMapsPurchase.value = false
+        setMapType(MapLayers.OS_MAPS)
+    }
+
+    fun dismissOsMapsPurchase() {
+        _showOsMapsPurchase.value = false
+    }
+
+    fun dismissOsMapsRemoved() {
+        _osMapsRemoved.value = false
+    }
+
     /**
      * Clear camera target after animation completes.
      */

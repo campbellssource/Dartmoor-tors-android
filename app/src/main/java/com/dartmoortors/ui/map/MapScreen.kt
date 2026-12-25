@@ -35,6 +35,10 @@ import com.dartmoortors.data.repository.TorWithDistance
 import com.dartmoortors.ui.components.TorDetailSheet
 import com.dartmoortors.ui.map.TrackingMode
 import com.dartmoortors.ui.theme.Purple
+import com.dartmoortors.osmaps.MapLayers
+import com.dartmoortors.ui.osmaps.OsAttribution
+import com.dartmoortors.ui.osmaps.OsMapProblemBanner
+import com.dartmoortors.ui.osmaps.OsMapsPurchaseSheet
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.max
@@ -51,6 +55,11 @@ fun MapScreen(
     val mapItems by viewModel.mapItems.collectAsState()
     val selectedTor by viewModel.selectedTor.collectAsState()
     val mapType by viewModel.mapType.collectAsState()
+    val showOsMap = mapType == MapLayers.OS_MAPS
+    val osMapProblem by viewModel.osMapStatus.problem.collectAsState()
+    val osMapReloads by viewModel.osMapStatus.reloads.collectAsState()
+    val showOsMapsPurchase by viewModel.showOsMapsPurchase.collectAsState()
+    val osMapsRemoved by viewModel.osMapsRemoved.collectAsState()
     val cameraTarget by viewModel.cameraTarget.collectAsState()
     val cameraZoom by viewModel.cameraZoom.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -171,6 +180,8 @@ fun MapScreen(
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
                 mapType = googleMapType,
+                // OS detail runs out beyond this.
+                maxZoomPreference = if (showOsMap) 18f else 21f,
                 isMyLocationEnabled = hasLocationPermission
             ),
             uiSettings = MapUiSettings(
@@ -179,6 +190,14 @@ fun MapScreen(
                 compassEnabled = true
             )
         ) {
+            if (showOsMap) {
+                val tileState = rememberTileOverlayState()
+                LaunchedEffect(osMapReloads) {
+                    if (osMapReloads > 0) tileState.clearTileCache()
+                }
+                TileOverlay(tileProvider = viewModel.osTiles, state = tileState, fadeIn = false)
+            }
+
             // T2-04: clustering removed. Every tor is rendered as a native Marker with a
             // cached BitmapDescriptor icon (see rememberTorMarkerIcons). Sharing a handful
             // of pre-rendered bitmaps across all ~930 markers keeps pan/zoom smooth without
@@ -294,6 +313,13 @@ fun MapScreen(
                         onClick = { viewModel.setMapType(3); showMapTypeMenu = false },
                         leadingIcon = { if (mapType == 3) Icon(Icons.Default.Check, null) }
                     )
+                    if (viewModel.osMapsAvailable) {
+                        DropdownMenuItem(
+                            text = { Text("OS Maps") },
+                            onClick = { viewModel.setMapType(MapLayers.OS_MAPS); showMapTypeMenu = false },
+                            leadingIcon = { if (showOsMap) Icon(Icons.Default.Check, null) }
+                        )
+                    }
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Show Photos") },
@@ -417,6 +443,38 @@ fun MapScreen(
             }
         }
         
+        if (showOsMap) {
+            // Sits above the Google logo, which must stay visible too.
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, end = 88.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                osMapProblem?.let { OsMapProblemBanner(it, onRetry = viewModel.osMapStatus::retry) }
+                OsAttribution()
+            }
+        }
+
+        if (showOsMapsPurchase) {
+            OsMapsPurchaseSheet(
+                store = viewModel.osMapsStore,
+                onUnlocked = viewModel::onOsMapsUnlocked,
+                onDismiss = viewModel::dismissOsMapsPurchase
+            )
+        }
+
+        if (osMapsRemoved) {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissOsMapsRemoved,
+                confirmButton = {
+                    TextButton(onClick = viewModel::dismissOsMapsRemoved) { Text("OK") }
+                },
+                title = { Text("OS Maps is no longer available") },
+                text = { Text("The purchase was refunded or removed, so the map has gone back to the previous layer.") }
+            )
+        }
+
         if (isLoading) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
         }

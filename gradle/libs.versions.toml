@@ -23,6 +23,7 @@ junit = "4.13.2"
 junitVersion = "1.1.5"
 espressoCore = "3.5.1"
 coroutines = "1.7.3"
+billing = "8.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -54,6 +55,9 @@ room-compiler = { group = "androidx.room", name = "room-compiler", version.ref =
 maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
 play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playServicesMaps" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
+
+# In-app purchases
+play-billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
 
 # JSON
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }

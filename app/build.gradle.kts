@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -22,6 +24,13 @@ android {
         // Read Maps API key from gradle.properties
         val mapsApiKey: String = project.findProperty("MAPS_API_KEY") as? String ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+
+        // OS Data Hub key, from local.properties so that it is never committed.
+        // Without one, the OS Maps layer is hidden.
+        val local = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        buildConfigField("String", "OS_API_KEY", "\"${local.getProperty("OS_API_KEY", "")}\"")
     }
 
     signingConfigs {
@@ -87,6 +96,9 @@ dependencies {
     implementation(libs.maps.compose)
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
+    
+    // In-app purchases
+    implementation(libs.play.billing)
     
     // JSON
     implementation(libs.gson)
