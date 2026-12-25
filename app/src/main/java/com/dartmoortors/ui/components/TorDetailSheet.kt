@@ -145,7 +145,8 @@ fun TorDetailSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    // Slim without a photo, so small phones still show "Bagged on" below it.
+                    .then(if (torWithState.visitedTor?.photoUri == null) Modifier else Modifier.height(200.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 val photoUri = torWithState.visitedTor?.photoUri
@@ -677,21 +678,19 @@ private fun AddPhotoPrompt(
 ) {
     Box(
         modifier = modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp))
-            .clickable(onClick = onClick),
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 72.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Default.AddAPhoto,
                 contentDescription = null,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(28.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = "Add Photo",
                 style = MaterialTheme.typography.bodyLarge,
