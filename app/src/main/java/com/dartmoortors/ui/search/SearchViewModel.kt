@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.dartmoortors.data.location.LocationService
 import com.dartmoortors.data.model.*
 import com.dartmoortors.data.repository.CollectionRepository
 import com.dartmoortors.data.repository.PreferencesRepository
@@ -22,7 +23,8 @@ class SearchViewModel @Inject constructor(
     private val torRepository: TorRepository,
     private val collectionRepository: CollectionRepository,
     private val visitedTorRepository: VisitedTorRepository,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val locationService: LocationService
 ) : ViewModel() {
     
     /** Compose state, not a flow: a text field that updates late scrambles fast typing. */
@@ -110,8 +112,9 @@ class SearchViewModel @Inject constructor(
     val filteredTors: StateFlow<List<TorWithVisitState>> = combine(
         filterInputs,
         selectedCollectionId,
-        selectedCollectionHasSubFilters
-    ) { inputs, collectionId, hasSubFilters ->
+        selectedCollectionHasSubFilters,
+        locationService.currentLocation
+    ) { inputs, collectionId, hasSubFilters, _ ->
         inputs.tors.filter { tor ->
             // When searching, show ALL matching tors (not just those in collection)
             // When not searching, only show tors in selected collection
@@ -135,21 +138,10 @@ class SearchViewModel @Inject constructor(
                 visitedTor = if (inputs.visitedIds.contains(tor.id)) {
                     VisitedTor(torId = tor.id, visitedDate = 0L)
                 } else null,
+                distanceMeters = locationService.distanceTo(tor.latitude, tor.longitude),
                 isInActiveCollection = tor.isInCollection(collectionId)
             )
-        }.let { list ->
-            when (inputs.sort) {
-                TorSortOption.HEIGHT_DESC -> list.sortedByDescending { it.tor.heightMeters }
-                TorSortOption.HEIGHT_ASC -> list.sortedBy { it.tor.heightMeters }
-                TorSortOption.NAME_ASC -> list.sortedBy { it.tor.name }
-                TorSortOption.NAME_DESC -> list.sortedByDescending { it.tor.name }
-                TorSortOption.NORTH_TO_SOUTH -> list.sortedByDescending { it.tor.latitude }
-                TorSortOption.SOUTH_TO_NORTH -> list.sortedBy { it.tor.latitude }
-                TorSortOption.EAST_TO_WEST -> list.sortedByDescending { it.tor.longitude }
-                TorSortOption.WEST_TO_EAST -> list.sortedBy { it.tor.longitude }
-                TorSortOption.DISTANCE -> list // TODO: Implement distance sorting
-            }
-        }
+        }.sortedFor(inputs.sort)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     
     init {
@@ -180,4 +172,9 @@ class SearchViewModel @Inject constructor(
             preferencesRepository.setSortOption(option)
         }
     }
+
+    fun hasLocationPermission(): Boolean = locationService.hasLocationPermission()
+
+    /** Starts straight away if location has just been allowed from this screen. */
+    fun startLocation() = locationService.startLocationUpdates()
 }

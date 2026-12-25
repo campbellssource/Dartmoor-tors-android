@@ -38,3 +38,22 @@ enum class TorSortOption(val displayName: String) {
     EAST_TO_WEST("East to West"),
     WEST_TO_EAST("West to East")
 }
+
+/** Without a location, "Distance" falls back to height, as on iOS. */
+fun List<TorWithVisitState>.sortedFor(option: TorSortOption): List<TorWithVisitState> = when (option) {
+    TorSortOption.HEIGHT_DESC -> sortedByDescending { it.tor.heightMeters }
+    TorSortOption.HEIGHT_ASC -> sortedBy { it.tor.heightMeters }
+    TorSortOption.NAME_ASC -> sortedBy { it.tor.name }
+    TorSortOption.NAME_DESC -> sortedByDescending { it.tor.name }
+    TorSortOption.NORTH_TO_SOUTH -> sortedByDescending { it.tor.latitude }
+    TorSortOption.SOUTH_TO_NORTH -> sortedBy { it.tor.latitude }
+    TorSortOption.EAST_TO_WEST -> sortedByDescending { it.tor.longitude }
+    TorSortOption.WEST_TO_EAST -> sortedBy { it.tor.longitude }
+    TorSortOption.DISTANCE ->
+        if (any { it.distanceMeters != null }) sortedBy { it.distanceMeters }
+        else sortedByDescending { it.tor.heightMeters }
+}
+
+/** "350 m" or "2.4 km". */
+fun formatDistance(meters: Float): String =
+    if (meters < 1000) "${meters.toInt()} m" else String.format(java.util.Locale.UK, "%.1f km", meters / 1000)

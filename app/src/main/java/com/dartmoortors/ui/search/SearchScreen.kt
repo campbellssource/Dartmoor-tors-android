@@ -1,5 +1,8 @@
 package com.dartmoortors.ui.search
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.dartmoortors.data.model.Access
 import com.dartmoortors.data.model.TorSortOption
 import com.dartmoortors.data.model.TorWithVisitState
+import com.dartmoortors.data.model.formatDistance
 import com.dartmoortors.ui.theme.Green
 import com.dartmoortors.ui.theme.Orange
 import com.dartmoortors.ui.theme.Teal
@@ -42,6 +46,9 @@ fun SearchScreen(
     val showUnvisited by viewModel.showUnvisited.collectAsState()
     
     val focusManager = LocalFocusManager.current
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { if (viewModel.hasLocationPermission()) viewModel.startLocation() }
     // A new search, filter or order starts at the top. Coming back to the tab keeps its place.
     val listState = rememberLazyListState()
     val listInputs = listOf(searchQuery, sortOption, showAccessible, showVisited, showUnvisited).joinToString("|")
@@ -134,6 +141,14 @@ fun SearchScreen(
                             text = { Text(option.displayName) },
                             onClick = {
                                 viewModel.setSortOption(option)
+                                if (option == TorSortOption.DISTANCE && !viewModel.hasLocationPermission()) {
+                                    locationPermission.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
+                                }
                                 showSortMenu = false
                             },
                             leadingIcon = {
@@ -211,7 +226,8 @@ private fun TorListItem(
         },
         supportingContent = {
             Column {
-                Text("${tor.heightMeters}m • ${tor.classification}")
+                val distance = torWithState.distanceMeters?.let { " • ${formatDistance(it)} away" }.orEmpty()
+                Text("${tor.heightMeters}m • ${tor.classification}$distance")
                 if (!torWithState.isInActiveCollection) {
                     Text(
                         text = "Not in active Collection",
