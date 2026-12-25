@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +86,8 @@ fun TorDetailSheet(
     // Camera capture launcher (T1-02). Captures to an app-private file exposed via a
     // FileProvider; on success the same onPhotoSelected callback used by the gallery
     // picker attaches it to the tor, so both sources are stored identically.
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    // Saved, because Android often closes the app while the camera is open.
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
