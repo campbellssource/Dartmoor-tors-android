@@ -2,6 +2,7 @@ package com.dartmoortors.ui.map
 
 import android.location.Location
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.maps.model.LatLng
@@ -52,6 +53,7 @@ class MapViewModel @Inject constructor(
     val osTiles: OsLeisureTileProvider,
     private val osTileStore: OsTileStore,
     osTileSource: OsTileSource,
+    private val savedState: SavedStateHandle,
     private val preferencesRepository: PreferencesRepository,
     private val photoService: PhotoService,
     private val photoRepository: PhotoRepository,
@@ -61,6 +63,7 @@ class MapViewModel @Inject constructor(
     // Dartmoor center coordinates
     companion object {
         val DARTMOOR_CENTER = LatLng(50.55, -3.95)
+        private const val SELECTED_TOR = "selectedTor"
         const val DEFAULT_ZOOM = 11f
         const val DETAIL_ZOOM = 14f
         const val LOCATION_ZOOM = 15f
@@ -68,8 +71,9 @@ class MapViewModel @Inject constructor(
         const val COMPASS_LINE_LENGTH_FACTOR = 2.5
     }
     
-    private val _selectedTorId = MutableStateFlow<String?>(null)
-    val selectedTorId: StateFlow<String?> = _selectedTorId.asStateFlow()
+    /** Saved, so the open tor comes back if Android closes the app in the background. */
+    private val _selectedTorId: StateFlow<String?> = savedState.getStateFlow(SELECTED_TOR, null)
+    val selectedTorId: StateFlow<String?> = _selectedTorId
     
     private val _selectedPhoto = MutableStateFlow<Photo?>(null)
     val selectedPhoto: StateFlow<Photo?> = _selectedPhoto.asStateFlow()
@@ -145,7 +149,7 @@ class MapViewModel @Inject constructor(
     ) { chosen, previous, unlocked ->
         MapLayers.visible(chosen, previous, unlocked && osMapsAvailable)
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 3)  // Default to Hybrid
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2)  // Terrain, the same default as the saved setting
     
     val showPhotosLayer: StateFlow<Boolean> = preferencesRepository
         .showPhotosLayer
@@ -221,8 +225,9 @@ class MapViewModel @Inject constructor(
      */
     val selectedTor: StateFlow<TorWithVisitState?> = combine(
         _selectedTorId,
-        selectedCollectionId
-    ) { selectedId, collectionId ->
+        selectedCollectionId,
+        torRepository.tors // A restored tor is chosen before the tors have loaded.
+    ) { selectedId, collectionId, _ ->
         Pair(selectedId, collectionId)
     }.flatMapLatest { (selectedId, collectionId) ->
             if (selectedId == null) {
@@ -351,7 +356,7 @@ class MapViewModel @Inject constructor(
      */
     fun selectTor(torId: String) {
         Log.d(TAG, "selectTor called: $torId")
-        _selectedTorId.value = torId
+        savedState[SELECTED_TOR] = torId
         torRepository.getTorById(torId)?.let { tor ->
             _cameraTarget.value = LatLng(tor.latitude, tor.longitude)
             _cameraZoom.value = DETAIL_ZOOM
@@ -363,7 +368,7 @@ class MapViewModel @Inject constructor(
      * Deselect the current tor.
      */
     fun deselectTor() {
-        _selectedTorId.value = null
+        savedState[SELECTED_TOR] = null
     }
 
     /**
