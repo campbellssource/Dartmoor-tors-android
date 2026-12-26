@@ -164,8 +164,9 @@ fun MapScreen(
         }
     }
     
-    LaunchedEffect(currentLocation, trackingMode, isOnScreen) {
-        if (isOnScreen && trackingMode == TrackingMode.FOLLOW && currentLocation != null && !isUserMovingCamera) {
+    // Waits for the zoom to where the user is, which a second camera move would cancel.
+    LaunchedEffect(currentLocation, trackingMode, isOnScreen, cameraTarget) {
+        if (isOnScreen && cameraTarget == null && trackingMode == TrackingMode.FOLLOW && currentLocation != null && !isUserMovingCamera) {
             val location = currentLocation!!
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLng(LatLng(location.latitude, location.longitude)),
