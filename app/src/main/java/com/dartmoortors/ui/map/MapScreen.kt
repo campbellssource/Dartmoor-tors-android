@@ -62,6 +62,7 @@ private val NO_LABELS = MapStyleOptions(
 @Composable
 fun MapScreen(
     viewModel: MapViewModel,
+    isOnScreen: Boolean,
     onTorSelected: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -163,8 +164,8 @@ fun MapScreen(
         }
     }
     
-    LaunchedEffect(currentLocation, trackingMode) {
-        if (trackingMode == TrackingMode.FOLLOW && currentLocation != null && !isUserMovingCamera) {
+    LaunchedEffect(currentLocation, trackingMode, isOnScreen) {
+        if (isOnScreen && trackingMode == TrackingMode.FOLLOW && currentLocation != null && !isUserMovingCamera) {
             val location = currentLocation!!
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLng(LatLng(location.latitude, location.longitude)),
@@ -175,8 +176,8 @@ fun MapScreen(
     
     // The heading changes many times a second. Reading it here, not in the composition, saves
     // redrawing every marker each time.
-    LaunchedEffect(trackingMode) {
-        if (trackingMode != TrackingMode.FOLLOW_COMPASS) return@LaunchedEffect
+    LaunchedEffect(trackingMode, isOnScreen) {
+        if (!isOnScreen || trackingMode != TrackingMode.FOLLOW_COMPASS) return@LaunchedEffect
         combine(viewModel.compassHeading, viewModel.currentLocation, ::Pair).collectLatest { (compassHeading, location) ->
             if (location == null || isUserMovingCamera) return@collectLatest
             val newPosition = CameraPosition.Builder()
@@ -265,7 +266,7 @@ fun MapScreen(
             }
 
             // Compass line of sight
-            if (showCompassLine && hasLocationPermission) {
+            if (isOnScreen && showCompassLine && hasLocationPermission) {
                 CompassLine(viewModel, cameraPositionState)
             }
             
@@ -477,7 +478,7 @@ fun MapScreen(
             }
         }
 
-        if (showOsMapsPurchase) {
+        if (isOnScreen && showOsMapsPurchase) {
             OsMapsPurchaseSheet(
                 store = viewModel.osMapsStore,
                 onUnlocked = viewModel::onOsMapsUnlocked,
@@ -485,7 +486,7 @@ fun MapScreen(
             )
         }
 
-        if (showLocationDenied) {
+        if (isOnScreen && showLocationDenied) {
             AlertDialog(
                 onDismissRequest = { showLocationDenied = false },
                 title = { Text("Location is off") },
@@ -507,7 +508,7 @@ fun MapScreen(
             )
         }
 
-        if (osMapsRemoved) {
+        if (isOnScreen && osMapsRemoved) {
             AlertDialog(
                 onDismissRequest = viewModel::dismissOsMapsRemoved,
                 confirmButton = {
@@ -532,7 +533,7 @@ fun MapScreen(
             }
         }
 
-        selectedTor?.let { torWithState ->
+        selectedTor?.takeIf { isOnScreen }?.let { torWithState ->
             ModalBottomSheet(
                 onDismissRequest = { viewModel.deselectTor() },
                 sheetState = sheetState
@@ -548,7 +549,7 @@ fun MapScreen(
             }
         }
         
-        selectedPhoto?.let { photo ->
+        selectedPhoto?.takeIf { isOnScreen }?.let { photo ->
             val photoSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ModalBottomSheet(
                 onDismissRequest = { viewModel.deselectPhoto() },

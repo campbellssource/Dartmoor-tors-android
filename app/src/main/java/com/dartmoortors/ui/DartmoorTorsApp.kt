@@ -1,5 +1,9 @@
 package com.dartmoortors.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,10 +13,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -95,69 +101,92 @@ fun DartmoorTorsApp() {
             }
         }
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Screen.Map.route,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            composable(Screen.Map.route) {
-                MapScreen(
-                    viewModel = mapViewModel,
-                    onTorSelected = { torId ->
-                        mapViewModel.selectTor(torId)
-                    }
-                )
-            }
-            
-            composable(Screen.Collection.route) {
-                CollectionScreen(
-                    onVisitedClick = {
-                        navController.navigate(Routes.VISITED_TORS)
-                    }
-                )
+            // Google's map takes a second or two to build, so it stays behind the other tabs.
+            val isMapOnScreen = currentDestination?.route == Screen.Map.route
+            var isMapOpened by remember { mutableStateOf(false) }
+            if (isMapOnScreen) isMapOpened = true
+            if (isMapOpened) {
+                // Screen readers mustn't find the map while another tab covers it.
+                Box(if (isMapOnScreen) Modifier else Modifier.clearAndSetSemantics {}) {
+                    MapScreen(
+                        viewModel = mapViewModel,
+                        isOnScreen = isMapOnScreen,
+                        onTorSelected = { torId -> mapViewModel.selectTor(torId) }
+                    )
+                }
             }
 
-            composable(Routes.VISITED_TORS) {
-                VisitedTorsScreen(
-                    onTorClick = { torId ->
-                        mapViewModel.selectTor(torId)
-                        navController.navigate(Screen.Map.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
+            NavHost(
+                navController = navController,
+                startDestination = Screen.Map.route,
+                modifier = Modifier.fillMaxSize(),
+                // A screen on its way out covers the map and catches taps, so don't let it linger.
+                enterTransition = { fadeIn(tween(TAB_FADE_MS)) },
+                exitTransition = { fadeOut(tween(TAB_FADE_MS)) }
+            ) {
+                composable(Screen.Map.route) {} // The map shows through from behind.
+                
+                coveringMap(Screen.Collection.route) {
+                    CollectionScreen(
+                        onVisitedClick = {
+                            navController.navigate(Routes.VISITED_TORS)
                         }
-                    },
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    }
-                )
-            }
-            
-            composable(Screen.Photos.route) {
-                PhotosScreen()
-            }
-            
-            composable(Screen.Search.route) {
-                SearchScreen(
-                    onTorClick = { torId ->
-                        mapViewModel.selectTor(torId)
-                        navController.navigate(Screen.Map.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                    )
+                }
+
+                coveringMap(Routes.VISITED_TORS) {
+                    VisitedTorsScreen(
+                        onTorClick = { torId ->
+                            mapViewModel.selectTor(torId)
+                            navController.navigate(Screen.Map.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
+                        },
+                        onNavigateBack = {
+                            navController.popBackStack()
                         }
-                    }
-                )
+                    )
+                }
+                
+                coveringMap(Screen.Photos.route) {
+                    PhotosScreen()
+                }
+                
+                coveringMap(Screen.Search.route) {
+                    SearchScreen(
+                        onTorClick = { torId ->
+                            mapViewModel.selectTor(torId)
+                            navController.navigate(Screen.Map.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
+                }
             }
         }
     }
 }
+
+private const val TAB_FADE_MS = 200
+
+/** A screen with a solid background, which hides the map behind it and keeps taps from reaching it. */
+private fun NavGraphBuilder.coveringMap(route: String, content: @Composable () -> Unit) =
+    composable(route) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content)
+    }
 
 /** Text size stops growing at 1.3, where "Collection" still fits on one line of a small phone. */
 @Composable
